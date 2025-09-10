@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ビリヤードゲーム | Single-File SPA</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f172a;        /* slate-900 */
+      --panel-2:#111827;      /* gray-900 */
+      --text:#e5e7eb;         /* gray-200 */
+      --muted:#94a3b8;        /* slate-400 */
+      --accent:#7c3aed;       /* violet-600 */
+      --accent-2:#22d3ee;     /* cyan-400 */
+      --good:#10b981;         /* emerald-500 */
+      --warn:#f59e0b;         /* amber-500 */
+      --danger:#ef4444;       /* red-500 */
+      --felt-1:#0e7a37;       /* table felt gradient start */
+      --felt-2:#0a5a29;       /* table felt gradient end */
+      --rail:#6b432c;         /* wood rail */
+      --rail-dark:#3d2518;
+      --glass: rgba(15,23,42,0.55);
+      --glass-2: rgba(15,23,42,0.85);
+      --shadow: 0 10px 30px rgba(0,0,0,0.45);
+      --radius: 16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;}
+    body{
+      margin:0; background: radial-gradient(1200px 800px at 70% 10%, #101936 0%, #0b1020 40%, #070a14 100%);
+      color:var(--text); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      letter-spacing:.2px;
+    }
+    .wrap{
+      max-width:1100px; margin: 24px auto; padding: 0 16px;
+      display:flex; flex-direction:column; gap:16px;
+    }
+    header{
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+    }
+    .brand{display:flex; align-items:center; gap:10px}
+    .logo{
+      width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg,var(--accent),var(--accent-2));
+      display:grid; place-items:center; box-shadow:var(--shadow);
+    }
+    .logo svg{filter: drop-shadow(0 4px 12px rgba(124,58,237,.5));}
+    h1{font-size: clamp(18px, 2.2vw, 26px); margin:0; font-weight:700}
+    .tagline{color:var(--muted); font-size:12px}
+
+    .toolbar{
+      backdrop-filter: blur(10px); background:var(--glass); border:1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius); padding:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+      box-shadow: var(--shadow);
+    }
+    .toolbar .group{display:flex; align-items:center; gap:8px}
+
+    button, .btn{
+      appearance:none; background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.1); color:var(--text);
+      padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600; font-size:14px;
+      transition: transform .06s ease, background .2s ease, box-shadow .2s ease;
+    }
+    button:hover{transform: translateY(-1px)}
+    button:active{transform: translateY(0)}
+    .primary{background: linear-gradient(135deg, var(--accent), #4f46e5); border:none; box-shadow: 0 10px 20px rgba(124,58,237,.35)}
+    .danger{background: linear-gradient(135deg, #ef4444, #b91c1c); border:none}
+    .quiet{opacity:.9}
+
+    .stat{padding:10px 12px; border:1px solid rgba(255,255,255,.08); border-radius:12px; background:var(--glass-2)}
+    .label{font-size:11px; color:var(--muted)}
+    .value{font-weight:800;}
+
+    .table-wrap{
+      border-radius: 22px; padding:14px; background: linear-gradient(180deg,var(--rail),var(--rail-dark));
+      box-shadow: var(--shadow);
+    }
+    .table-inner{
+      position:relative; border-radius:18px; background: radial-gradient(1000px 800px at 50% 40%, var(--felt-1), var(--felt-2));
+      border: 8px solid rgba(0,0,0,.35); /* rubber cushion edge */
+      overflow:hidden;
+    }
+    canvas{display:block; width:100%; height:auto}
+
+    .powerbar-wrap{
+      position:relative; width:170px; height:10px; background: rgba(255,255,255,.08); border-radius:999px; overflow:hidden;
+      border:1px solid rgba(255,255,255,.12)
+    }
+    .powerbar{position:absolute; inset:0; width:0%; background: linear-gradient(90deg, var(--good), var(--warn), var(--danger));}
+
+    .chip{font-size:12px; background: rgba(255,255,255,.08); padding:4px 8px; border-radius:999px; border:1px solid rgba(255,255,255,.1);}
+
+    .modal{position:fixed; inset:0; display:none; place-items:center; background:rgba(3,6,15,.65); z-index:20}
+    .modal.open{display:grid}
+    .card{
+      width:min(720px, 92vw); background:var(--panel); border:1px solid rgba(255,255,255,.08); border-radius:18px; padding:18px 16px 16px;
+      box-shadow: var(--shadow);
+    }
+    .card h2{margin:0 0 8px 0}
+    .card p{color:var(--muted); line-height:1.8}
+    .card .kbd{display:inline-block; background:#111827; border:1px solid rgba(255,255,255,.12); padding:2px 6px; border-radius:6px; font-size:12px}
+
+    .footer{color:var(--muted); font-size:12px; text-align:center; margin: 6px 0 20px}
+    .link{color:var(--accent-2); text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="10" stroke="white" stroke-opacity=".85" stroke-width="2" />
+            <circle cx="12" cy="12" r="4" fill="white" />
+          </svg>
+        </div>
+        <div>
+          <h1>ビリヤードゲーム</h1>
+          <div class="tagline">Aim. Pull. Pocket. — シングルファイル・モダンSPA</div>
+        </div>
+      </div>
+      <div class="toolbar" role="group" aria-label="Game toolbar">
+        <div class="group">
+          <button id="btnNew" class="primary">新しく始める</button>
+          <button id="btnRack" class="quiet">並べ直す</button>
+          <button id="btnHelp" class="quiet">遊び方</button>
+          <button id="btnMute" class="quiet" aria-pressed="false">音: ON</button>
+        </div>
+        <div class="group">
+          <div class="stat"><div class="label">残りボール</div><div class="value" id="statBalls">-</div></div>
+          <div class="stat"><div class="label">ショット数</div><div class="value" id="statShots">0</div></div>
+          <div class="stat"><div class="label">ベスト</div><div class="value" id="statBest">--</div></div>
+          <div class="group" style="margin-left:8px">
+            <div class="chip">パワー</div>
+            <div class="powerbar-wrap" aria-label="Power">
+              <div class="powerbar" id="powerbar"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="table-wrap">
+      <div class="table-inner">
+        <canvas id="game" width="1200" height="650" aria-label="Billiards table"></canvas>
+      </div>
+    </div>
+
+    <div class="footer">© 2025 Billiards SPA — single file demo. Made with ♥︎</div>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal" id="modalHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="card">
+      <h2 id="helpTitle">遊び方</h2>
+      <p>
+        マウスや指で <strong>白いボール（キューボール）</strong> を <strong>ドラッグして引っ張り</strong>、離して打ちます。引っ張る距離でパワーが変わります。
+        6つのポケットに他のボールを入れましょう。<br/>
+        <span class="kbd">H</span> でこのヘルプ、<span class="kbd">R</span> で並べ直し、<span class="kbd">M</span> でミュート切替。
+      </p>
+      <p>
+        物理はやや簡略化していますが、ボール同士の衝突・クッション反射・摩擦で減速などを再現しています。最小ショットで全て沈められるかな？
+      </p>
+      <div style="display:flex; gap:8px; justify-content:flex-end">
+        <button id="btnCloseHelp">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  'use strict';
+  // ==== Utility: vector operations ==================================================
+  class Vec2{ constructor(x=0,y=0){this.x=x; this.y=y} clone(){return new Vec2(this.x,this.y)} add(v){this.x+=v.x; this.y+=v.y; return this} sub(v){this.x-=v.x; this.y-=v.y; return this} scale(s){this.x*=s; this.y*=s; return this} len(){return Math.hypot(this.x,this.y)} norm(){const l=this.len()||1; this.x/=l; this.y/=l; return this} dot(v){return this.x*v.x+this.y*v.y} static add(a,b){return new Vec2(a.x+b.x,a.y+b.y)} static sub(a,b){return new Vec2(a.x-b.x,a.y-b.y)} static fromAngle(a,mag=1){return new Vec2(Math.cos(a)*mag, Math.sin(a)*mag)} }
+
+  // ==== Sound (tiny, generated) =====================================================
+  const Sound = (()=>{
+    const CtxCtor = (window.AudioContext||window.webkitAudioContext);
+    const ctx = CtxCtor ? new CtxCtor() : null;
+    let muted = false;
+    function beep(freq=440, dur=0.06, type='sine', vol=0.03){ if(muted||!ctx) return; const o=ctx.createOscillator(); const g=ctx.createGain(); o.type=type; o.frequency.value=freq; o.connect(g); g.connect(ctx.destination); g.gain.value=vol; o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+dur); o.stop(ctx.currentTime+dur); }
+    function click(){beep(520,0.03,'square',0.02)}
+    function pocket(){beep(220,0.08,'sine',0.05)}
+    function toggleMute(){ muted=!muted; return muted }
+    function isMuted(){ return muted }
+    return { click, pocket, toggleMute, isMuted };
+  })();
+
+  // ==== Game constants ==============================================================
+  const DPR = Math.max(1, Math.min(2, window.devicePixelRatio||1));
+  const TABLE_ASPECT = 1200/650; // ~1.846
+
+  const Config = {
+    ballRadius: 14,     // logical px (will scale by DPR)
+    cuePowerMax: 18,    // initial impulse magnitude
+    friction: 0.992,    // per-frame multiplier
+    restitution: 0.98,  // wall/ball bounciness
+    pocketRadius: 26,
+    rackCols: 5,
+  };
+
+  // ==== Table, Pockets ==============================================================
+  class Pocket{ constructor(x,y,r){this.pos=new Vec2(x,y); this.r=r} }
+
+  class Ball{
+    constructor(x,y,color,number,isCue=false){
+      this.pos = new Vec2(x,y);
+      this.vel = new Vec2(0,0);
+      this.color = color; this.number = number; this.isCue = isCue; this.inPocket=false;
+    }
+    step(){ this.pos.add(this.vel); this.vel.scale(Config.friction); if(this.vel.len()<0.02) this.vel.scale(0); }
+  }
+
+  class Table{
+    constructor(w,h){ this.w=w; this.h=h; this.balls=[]; this.pockets=[]; this.shots=0; this.best=Number(localStorage.getItem('billiards_best')||0)||null; this.reset(); }
+    reset(){
+      this.balls.length=0; this.shots=0; this.placePockets();
+      const cx=this.w*0.65, cy=this.h*0.5; // rack center
+      // Colors for beauty
+      const palette=["#f87171","#fb923c","#facc15","#34d399","#60a5fa","#a78bfa","#f472b6","#22d3ee","#f59e0b","#10b981","#ef4444","#6366f1"];
+      // rack triangular
+      let idx=0; for(let row=0; row<Config.rackCols; row++){ for(let i=0;i<=row;i++){ const x=cx + row*(Config.ballRadius*1.9); const y=cy + (i - row/2)*(Config.ballRadius*2.1); const color = palette[idx%palette.length]; this.balls.push(new Ball(x,y,color,idx+1,false)); idx++; } }
+      // Cue ball at left side (kitchen)
+      this.balls.push(new Ball(this.w*0.2, cy, '#ffffff', 0, true));
+    }
+    rackAgain(){
+      const cue = this.balls.find(b=>b.isCue);
+      this.balls = this.balls.filter(b=>b.isCue); // keep only cue
+      const cx=this.w*0.65, cy=this.h*0.5; let idx=0;
+      for(let row=0; row<Config.rackCols; row++){ for(let i=0;i<=row;i++){ const x=cx + row*(Config.ballRadius*1.9); const y=cy + (i - row/2)*(Config.ballRadius*2.1); const color = `hsl(${(idx*35)%360} 90% 60%)`; this.balls.push(new Ball(x,y,color,idx+1,false)); idx++; } }
+      cue.pos = new Vec2(this.w*0.2, this.h*0.5); cue.vel = new Vec2(0,0); cue.inPocket=false; this.shots=0;
+    }
+    placePockets(){
+      this.pockets = [
+        new Pocket(0,0, Config.pocketRadius),
+        new Pocket(this.w/2,0, Config.pocketRadius),
+        new Pocket(this.w,0, Config.pocketRadius),
+        new Pocket(0,this.h, Config.pocketRadius),
+        new Pocket(this.w/2,this.h, Config.pocketRadius),
+        new Pocket(this.w,this.h, Config.pocketRadius),
+      ];
+    }
+  }
+
+  // ==== Renderer ===================================================================
+  class Renderer{
+    constructor(canvas, table){ this.c=canvas; this.ctx=canvas.getContext('2d'); this.t=table; this.resized=true; }
+    resize(){
+      const wrap = document.querySelector('.table-inner');
+      const w = wrap.clientWidth; const h = w/ (1200/650); // keep same aspect
+      this.c.width = Math.round(w*DPR); this.c.height = Math.round(h*DPR); this.c.style.height = `${h}px`;
+      this.t.w=this.c.width/DPR; this.t.h=this.c.height/DPR; this.t.placePockets(); this.resized=true;
+    }
+    drawBall(b){ const ctx=this.ctx; const r=Config.ballRadius*DPR; const x=b.pos.x*DPR, y=b.pos.y*DPR; if(b.inPocket) return;
+      ctx.save();
+      // ball shadow
+      ctx.beginPath(); ctx.arc(x, y+r*0.15, r*1.08, 0, Math.PI*2); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
+      // ball body
+      const grd=ctx.createRadialGradient(x-r*0.4, y-r*0.4, r*0.3, x, y, r);
+      grd.addColorStop(0, b.color); grd.addColorStop(1, '#222');
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=grd; ctx.fill();
+      // glossy highlight
+      ctx.beginPath(); ctx.arc(x-r*0.35,y-r*0.35,r*0.33,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,.22)'; ctx.fill();
+      if(b.isCue){ ctx.beginPath(); ctx.arc(x,y,r*0.3,0,Math.PI*2); ctx.fillStyle='rgba(0,0,0,.06)'; ctx.fill(); }
+      ctx.restore();
+    }
+    drawPockets(){ const ctx=this.ctx; for(const p of this.t.pockets){ const x=p.pos.x*DPR, y=p.pos.y*DPR, r=p.r*DPR; const grd=ctx.createRadialGradient(x,y,1,x,y,r); grd.addColorStop(0,'#000'); grd.addColorStop(1,'#0008'); ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=grd; ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.06)'; ctx.lineWidth=2; ctx.stroke(); } }
+    drawRails(){ const ctx=this.ctx; const w=this.c.width, h=this.c.height; ctx.save(); ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=20; ctx.strokeRect(10,10,w-20,h-20); ctx.restore(); }
+    drawAimLine(from,to,power){ const ctx=this.ctx; ctx.save(); ctx.globalAlpha=0.9; ctx.lineWidth=3*DPR; ctx.setLineDash([8*DPR, 10*DPR]); ctx.beginPath(); ctx.moveTo(from.x*DPR, from.y*DPR); ctx.lineTo(to.x*DPR, to.y*DPR); ctx.strokeStyle=`hsl(${Math.min(120, power*7)},90%,60%)`; ctx.stroke(); ctx.restore(); }
+    drawCueStick(cue, dir, power){ if(!dir) return; const ctx=this.ctx; const r=Config.ballRadius; const back= r + 22 + power*2; const P = Vec2.fromAngle(Math.atan2(dir.y, dir.x), -1).norm();
+      const start = new Vec2(cue.pos.x + P.x*(r+2), cue.pos.y + P.y*(r+2));
+      const end = new Vec2(cue.pos.x + P.x*(back), cue.pos.y + P.y*(back));
+      ctx.save(); ctx.lineCap='round'; ctx.lineWidth=6*DPR; ctx.strokeStyle='#d1b892'; ctx.beginPath(); ctx.moveTo(start.x*DPR,start.y*DPR); ctx.lineTo(end.x*DPR,end.y*DPR); ctx.stroke(); ctx.restore();
+    }
+    render(aim){ const ctx=this.ctx; ctx.clearRect(0,0,this.c.width,this.c.height); this.drawPockets(); this.drawRails();
+      // aim guide
+      if(aim && aim.active){ this.drawAimLine(aim.cuePos, aim.pointer, aim.power); this.drawCueStick(aim.cueBall, Vec2.sub(aim.pointer, aim.cuePos), aim.power); }
+      for(const b of this.t.balls) this.drawBall(b);
+    }
+  }
+
+  // ==== Physics helpers ============================================================
+  function collideBalls(a,b){ if(a.inPocket||b.inPocket) return; const dx=b.pos.x-a.pos.x, dy=b.pos.y-a.pos.y; const dist=Math.hypot(dx,dy); const minDist=Config.ballRadius*2; if(dist===0||dist>minDist) return; // no collision
+    // push them apart
+    const overlap = (minDist - dist) / 2; const nx=dx/dist, ny=dy/dist; a.pos.x -= nx*overlap; a.pos.y -= ny*overlap; b.pos.x += nx*overlap; b.pos.y += ny*overlap;
+    // relative velocity along normal
+    const dvx=b.vel.x - a.vel.x, dvy=b.vel.y - a.vel.y; const vn = dvx*nx + dvy*ny; if(vn>0) return; // moving away
+    const impulse = -(1+Config.restitution) * vn / 2; // equal mass
+    const ix = impulse*nx, iy = impulse*ny; a.vel.x -= ix; a.vel.y -= iy; b.vel.x += ix; b.vel.y += iy;
+  }
+  function collideWall(ball, table){ if(ball.inPocket) return; const r=Config.ballRadius; if(ball.pos.x<r){ball.pos.x=r; ball.vel.x*=-Config.restitution} if(ball.pos.x>table.w-r){ball.pos.x=table.w-r; ball.vel.x*=-Config.restitution} if(ball.pos.y<r){ball.pos.y=r; ball.vel.y*=-Config.restitution} if(ball.pos.y>table.h-r){ball.pos.y=table.h-r; ball.vel.y*=-Config.restitution} }
+  function checkPocket(ball, table){ if(ball.inPocket) return; for(const p of table.pockets){ const d=Math.hypot(ball.pos.x-p.pos.x, ball.pos.y-p.pos.y); if(d < p.r*0.9){ // absorbed
+        if(ball.isCue){ // scratch: return cue to kitchen after stop
+          ball.inPocket=true; Sound.pocket(); setTimeout(()=>{ ball.inPocket=false; ball.vel=new Vec2(0,0); ball.pos=new Vec2(table.w*0.2, table.h*0.5); }, 400);
+        } else {
+          ball.inPocket=true; Sound.pocket();
+        }
+        break;
+      } }
+  }
+  function anyMoving(tbl){ return tbl.balls.some(b=>!b.inPocket && (Math.abs(b.vel.x)>0.02 || Math.abs(b.vel.y)>0.02)); }
+
+  // ==== Game Controller ============================================================
+  class Game{
+    constructor(canvas){ this.canvas=canvas; this.table=new Table(canvas.width/DPR, canvas.height/DPR); this.r=new Renderer(canvas, this.table); this.pointer=new Vec2(); this.aim={active:false, cueBall:null, cuePos:null, pointer:null, power:0}; this.bind(); this.r.resize(); this.loop(); this.updateStats(); this.openHelpOnce(); }
+    openHelpOnce(){ if(!localStorage.getItem('billiards_help_shown')){ document.getElementById('modalHelp').classList.add('open'); localStorage.setItem('billiards_help_shown','1'); } }
+    bind(){
+      const onDown = (x,y)=>{ if(anyMoving(this.table)) return; const cue=this.table.balls.find(b=>b.isCue && !b.inPocket); if(!cue) return; const d=Math.hypot(x-cue.pos.x,y-cue.pos.y); if(d<Config.ballRadius*1.2){ this.aim.active=true; this.aim.cueBall=cue; this.aim.cuePos=cue.pos.clone(); this.aim.pointer=new Vec2(x,y); this.aim.power=0; Sound.click(); }
+      };
+      const onMove = (x,y)=>{ this.pointer.x=x; this.pointer.y=y; if(this.aim.active){ this.aim.pointer=new Vec2(x,y); const dx=this.aim.cuePos.x-x, dy=this.aim.cuePos.y-y; const dist = Math.min(100, Math.hypot(dx,dy)); this.aim.power = (dist/100)*100; document.getElementById('powerbar').style.width = `${Math.round(this.aim.power)}%`; } };
+      const onUp = ()=>{ if(this.aim.active){ const dir = Vec2.sub(this.aim.cuePos, this.aim.pointer).norm(); const mag = (this.aim.power/100)*Config.cuePowerMax; this.aim.cueBall.vel.add(dir.scale(mag)); this.aim.active=false; this.table.shots++; this.updateStats(); document.getElementById('powerbar').style.width='0%'; } };
+      const getXY = (e)=>{ const rect=this.canvas.getBoundingClientRect(); const x=((e.touches?e.touches[0].clientX:e.clientX)-rect.left)*(this.canvas.width/rect.width)/DPR; const y=((e.touches?e.touches[0].clientY:e.clientY)-rect.top)*(this.canvas.height/rect.height)/DPR; return {x,y}; };
+      this.canvas.addEventListener('mousedown', e=>{const {x,y}=getXY(e); onDown(x,y)});
+      window.addEventListener('mousemove', e=>{const {x,y}=getXY(e); onMove(x,y)});
+      window.addEventListener('mouseup', onUp);
+      this.canvas.addEventListener('touchstart', e=>{const {x,y}=getXY(e); onDown(x,y); e.preventDefault(); }, {passive:false});
+      window.addEventListener('touchmove', e=>{const {x,y}=getXY(e); onMove(x,y); e.preventDefault(); }, {passive:false});
+      window.addEventListener('touchend', e=>{onUp(); e.preventDefault(); }, {passive:false});
+
+      window.addEventListener('resize', ()=>{ this.r.resize(); });
+
+      document.getElementById('btnNew').addEventListener('click', ()=>{ this.table.reset(); this.r.resize(); this.updateStats(); });
+      document.getElementById('btnRack').addEventListener('click', ()=>{ this.table.rackAgain(); this.updateStats(); });
+      document.getElementById('btnHelp').addEventListener('click', ()=> document.getElementById('modalHelp').classList.add('open'));
+      document.getElementById('btnCloseHelp').addEventListener('click', ()=> document.getElementById('modalHelp').classList.remove('open'));
+      document.getElementById('btnMute').addEventListener('click', (e)=>{ const muted=Sound.toggleMute(); e.currentTarget.textContent='音: '+(muted?'OFF':'ON'); e.currentTarget.setAttribute('aria-pressed', String(muted)); });
+      // FIX: close the addEventListener call correctly
+      window.addEventListener('keydown', (e)=>{
+        if(e.key==='h'||e.key==='H'){
+          document.getElementById('modalHelp').classList.toggle('open');
+        }
+        if(e.key==='r'||e.key==='R'){
+          this.table.rackAgain(); this.updateStats();
+        }
+        if(e.key==='m'||e.key==='M'){
+          const btn=document.getElementById('btnMute'); btn.click();
+        }
+      });
+    }
+    updateStats(){ const remaining=this.table.balls.filter(b=>!b.isCue && !b.inPocket).length; document.getElementById('statBalls').textContent = `${remaining}`; document.getElementById('statShots').textContent = `${this.table.shots}`; if(remaining===0 && !anyMoving(this.table)){ // finished
+        if(!this.table.best || this.table.shots < this.table.best){ this.table.best=this.table.shots; localStorage.setItem('billiards_best', String(this.table.best)); }
+      }
+      document.getElementById('statBest').textContent = this.table.best? String(this.table.best):'--';
+    }
+    step(){ // move balls
+      for(const b of this.table.balls){ if(b.inPocket) continue; b.step(); collideWall(b, this.table); checkPocket(b, this.table); }
+      // pairwise collisions
+      const balls=this.table.balls.filter(b=>!b.inPocket); for(let i=0;i<balls.length;i++){ for(let j=i+1;j<balls.length;j++){ collideBalls(balls[i], balls[j]); } }
+    }
+    loop(){ this.step(); this.r.render(this.aim); this.updateStats(); requestAnimationFrame(()=>this.loop()); }
+  }
+
+  // ==== Boot =======================================================================
+  const game = new Game(document.getElementById('game'));
+
+  // ==== Minimal Dev Tests (console) ================================================
+  (function runTests(){
+    const results=[]; const eq=(a,b,eps=1e-6)=>Math.abs(a-b)<eps; const pass=(n,c)=>(results.push({name:n,pass:!!c}),!!c);
+    try{
+      // Vec2 operations
+      const v = new Vec2(1,2).add(new Vec2(2,3)); pass('Vec2.add', v.x===3 && v.y===5);
+      const len = new Vec2(3,4).len(); pass('Vec2.len', eq(len,5));
+      // Collision separation
+      const ta = new Table(600,300); const a=new Ball(100,100,'#fff',1,false); const b=new Ball(100+Config.ballRadius*1.5,100,'#fff',2,false);
+      collideBalls(a,b); const dist=Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y); pass('collideBalls separates', dist>=Config.ballRadius*2-0.01);
+      // Pocket detection
+      const t2=new Table(600,300); const near=new Ball(t2.pockets[0].pos.x+5,t2.pockets[0].pos.y+5,'#fff',3,false); checkPocket(near,t2); pass('checkPocket sinks', near.inPocket===true);
+      // Rack counts
+      const t3=new Table(600,300); const tri = Config.rackCols*(Config.rackCols+1)/2; const nonCue = t3.balls.filter(x=>!x.isCue).length; pass('rack count', nonCue===tri);
+      // Key handler toggles help (non-breaking)
+      const help=document.getElementById('modalHelp'); const before=help.classList.contains('open');
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'h'})); const toggled=help.classList.contains('open')!==before; pass('keydown H toggles help', toggled); // revert
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'h'}));
+    }catch(e){ console.error('[tests] exception', e); }
+    const ok = results.filter(r=>r.pass).length, all=results.length; console.log(`[tests] ${ok}/${all} passed`, results);
+  })();
+  </script>
+</body>
+</html>
